@@ -17,7 +17,7 @@ My endurance training on the iPhone Home Screen, without a cloud of my own. The 
 flowchart TD
     W["iPhone widget<br/>asks for data"] -->|"Tailscale Serve,<br/>tailnet only"| S
     subgraph P[" "]
-        S["<b>Raspberry Pi</b><br/>trainings_widget.py"] --> C{"Saved answer younger<br/>than 5 min?"}
+        S["<b>Raspberry Pi</b><br/>trainings_widget.py"] --> C{"Saved answer younger<br/>than 1 min?"}
         N["Summarize 20 weeks"] --> J[("training.json<br/>saved answer")]
         C -->|yes| J
     end
@@ -27,7 +27,7 @@ flowchart TD
     J --> R["iPhone widget<br/>shows Training Check"]
 ```
 
-The Pi works only when the widget asks. It fetches the last 20 weeks and turns them into a small answer with daily and weekly values, without names, places or routes. It saves that answer as `training.json` and reuses it for 5 minutes, or as a fallback if Intervals.icu does not respond. The widget sees only this answer, and the API key stays on the Pi.
+The Pi works only when the widget asks. It fetches the last 20 weeks and turns them into a small answer with daily and weekly values, without names, places or routes. It saves that answer as `training.json` and reuses it for 1 minute, or as a fallback if Intervals.icu does not respond. The widget sees only this answer, and the API key stays on the Pi.
 
 ### From session to icon
 
@@ -131,7 +131,8 @@ python3 html/build.py --demo
 | Hard session | from 10 min in Z4–Z5, or from 5 min if the name says intervals |
 | VO2max instead of Threshold | by name (30/15, Rønnestad, Hill …) or if Z5 is longer than Z4 |
 | Tempo | from 25 min in Z3 or above and at least 25% of the time |
-| Easy % | share of Z1–Z2 in the week, without commutes. Green from 80, yellow from 70, otherwise red |
+| Easy % | share of Z1–Z2 in the week, commutes included. Green from 80, yellow from 70, otherwise red |
+| Total, Base | all endurance hours of the week, and those in Z1–Z2 below, with commutes, without strength. Rounded to quarter hours, from 10 h to full hours |
 | Rest week | TSS at most 78% of the average of the last 3 load weeks, or at most 60% right after a rest week |
 | Rest button | 3:1, 2:1 or off. The rest target is 65% of the load weeks |
 | Running limit | 7-day distance against 1.3 times the weekly average of the 4 weeks before |

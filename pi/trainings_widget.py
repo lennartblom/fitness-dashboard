@@ -8,7 +8,7 @@ import base64, datetime as dt, fcntl, json, math, os, pathlib, re, signal, sys, 
 
 KEY = pathlib.Path.home() / ".config/trainings-widget/intervals.key"
 OUT = pathlib.Path.home() / ".local/share/trainings-widget/training.json"
-CACHE_SECONDS, FETCH_SECONDS = 300, 7  # das Widget wartet höchstens 10 s
+CACHE_SECONDS, FETCH_SECONDS = 60, 7  # das Widget wartet höchstens 10 s
 WEEKS, HARD_MIN, CYCLE, WINDOW_DAYS = 20, 10, 3, 28
 ENDURANCE = re.compile(r"Run|Ride|Swim|Rowing|Canoe|Kayak|NordicSki|BackcountrySki|SkiErg|VirtualSki|RollerSki|Elliptical", re.I)
 STRENGTH = re.compile(r"WeightTraining|Crossfit", re.I)
@@ -27,10 +27,6 @@ def fetch(oldest, newest):
 def zones(a):
     t = a.get("icu_hr_zone_times") or []
     return [x / 60 for x in (t + [0] * 5)[:4]] + [sum(t[4:]) / 60]
-
-
-def commute(a):
-    return bool(a.get("commute")) or (a["type"] == "Ride" and (a.get("moving_time") or 0) < 1800)
 
 
 def kind(a):
@@ -73,8 +69,11 @@ def running(acts, today, days=56):
         by[a["day"]] = by.get(a["day"], 0) + km(a)
     total = lambda end, n: sum(by.get(end - dt.timedelta(days=i), 0) for i in range(n))
     span = [today - dt.timedelta(days=i) for i in reversed(range(days))]
+    # Für das E-Ink-Dashboard: 1,3 x Schnitt der 4 stärksten der 6 Wochen davor, damit Ruhewochen die Grenze nicht drücken
+    best = lambda d: sorted(total(d - dt.timedelta(days=7 * k), 7) for k in range(1, 7))[2:]
     return {"km7": [round(total(d, 7), 1) for d in span],
-            "limit": [round(1.3 * total(d - dt.timedelta(days=7), 28) / 4, 1) for d in span]}
+            "limit": [round(1.3 * total(d - dt.timedelta(days=7), 28) / 4, 1) for d in span],
+            "limit6": [round(1.3 * sum(best(d)) / 4, 1) for d in span]}
 
 
 def sport(a):
@@ -116,8 +115,11 @@ def summarize(raw, now):
         w["days"] = [[[a.get("icu_training_load") or 0, CODE[kind(a)], sport(a)] for a in sorted(mine, key=lambda a: a["start_date_local"])
                       if (a["day"] - start).days == i] for i in range(7)]
         w["gym"], w["lift"] = [[x.get(start + dt.timedelta(days=i), 0) for i in range(7)] for x in (gym, lift)]
-        z = [sum(zones(a)[i] for a in mine if not commute(a)) for i in range(5)]
+        z = [sum(zones(a)[i] for a in mine) for i in range(5)]
         w["zones"], w["easy"] = [round(m) for m in z], round(100 * (z[0] + z[1]) / sum(z)) if sum(z) else None
+        # Minuten gesamt und davon Z1–Z2; Einheiten ohne Pulsdaten zählen nur zur Gesamtzeit
+        w["time"] = [round(sum(sum(zones(a)) or minutes(a) for a in mine)), round(sum(sum(zones(a)[:2]) for a in mine))]
+        w["zones_all"] = w["zones"]  # gleiche Werte, das E-Ink-Dashboard liest dieses Feld
         base = [x["load"] for x in weeks if not x["rest"]][-3:]
         if start < monday and len(base) > 1:
             w["rest"] = w["load"] <= (.6 if weeks[-1]["rest"] else .78) * mean(base)
@@ -135,7 +137,7 @@ def summarize(raw, now):
         rest = k >= CYCLE
         k = 0 if rest else k + 1
         plan.append({"kw": (monday + dt.timedelta(weeks=i)).isocalendar()[1], "load": round(base * (.65 if rest else .97 + .05 * k)), "rest": rest})
-    recent = [zones(a) for a in acts if not commute(a) and (today - a["day"]).days < WINDOW_DAYS]
+    recent = [zones(a) for a in acts if (today - a["day"]).days < WINDOW_DAYS]
     z = [sum(x[i] for x in recent) for i in range(5)]
     total = sum(z)
     return {"updated": int(now.timestamp() * 1000), "week": cur, "weeks": done[-11:], "plan": plan,

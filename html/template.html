@@ -39,7 +39,7 @@ h3{font-size:15px;margin:0 0 8px}.row{display:grid;grid-template-columns:52px 1f
 <div class="ctl" id="cyc"><span>Pause nach</span><button data-n="2">2 Wochen</button><button data-n="3">3 Wochen</button></div></section>
 <section><h2>Passt 80/20, oder brauche ich mehr Z2?</h2><div class="v" id="v3"></div><p id="t3"></p>
 <div class="ctl" id="win"><span>Zeitraum</span><button data-n="2">2 Wochen</button><button data-n="4">4 Wochen</button><button data-n="8">8 Wochen</button></div>
-<div class="ctl"><label><input id="com" type="checkbox" style="width:auto"> Alltagsfahrten mitzählen</label></div>
+<div class="ctl"><label><input id="com" type="checkbox" checked style="width:auto"> Alltagsfahrten mitzählen</label></div>
 <div class="mix"><div class="stack" id="mix"></div><div class="mark">Ziel 80 %</div></div><div class="zs" id="zs"></div><h3>Lockerer Anteil pro Woche</h3><div id="wk"></div></section>
 <section class="small"><p id="note"></p></section>
 </main><script>
@@ -47,7 +47,7 @@ const DATA=/*DATA*/null, DAY=864e5, $=i=>document.getElementById(i), sum=a=>a.re
 const el=(c,t,st,ti)=>{const e=document.createElement('div');if(c)e.className=c;if(t!=null)e.textContent=t;if(st)e.style.cssText=st;if(ti)e.title=ti;return e};
 const ms=d=>Date.parse(d+'T00:00Z'), mon=t=>t-(new Date(t).getUTCDay()+6)%7*DAY;
 const kw=t=>{const th=t+3*DAY,y=Date.UTC(new Date(th).getUTCFullYear(),0,4);return 1+r((mon(th)-mon(y))/(7*DAY))};
-const today=ms(DATA.today), cur=mon(today); let thr=10,cyc=3,win=4,all=false;const zn=a=>all||!a.c;
+const today=ms(DATA.today), cur=mon(today); let thr=10,cyc=3,win=4,all=true;const zn=a=>all||!a.c;
 const COL={locker:'--z2',Tempo:'--z3',Schwelle:'--z4',VO2max:'--z5'}, dur=m=>m>=60?`${Math.floor(r(m)/60)} h ${String(r(m)%60).padStart(2,'0')}`:`${r(m)} min`;
 // Der Name hilft bei kurzen Intervallen, bei denen der Puls nicht hoch genug kommt
 const VO=/30\/15|r[oø]nnestad|vo2|hill|berg(sprint|interv)/i, IV=/interv|reps|\d\s*x\s*\(?\d|schwelle|threshold/i;
@@ -99,7 +99,7 @@ $('thr').oninput=e=>{thr=+e.target.value;draw()};
 $('com').onchange=e=>{all=e.target.checked;draw()};
 $('cyc').onclick=e=>{if(e.target.dataset.n){cyc=+e.target.dataset.n;draw()}};$('win').onclick=e=>{if(e.target.dataset.n){win=+e.target.dataset.n;draw()}};
 $('stamp').textContent=(DATA.demo?'Beispieldaten':'Stand '+new Date(today).toLocaleDateString('de-DE',{timeZone:'UTC'}));if(DATA.demo)$('stamp').className='demo';
-const S=DATA.skipped;$('note').textContent='Gezählt wird nur Ausdauertraining, Kraft und Spaziergänge sind draußen. Eine Pausenwoche liegt mindestens 22 % unter dem Schnitt der letzten drei Belastungswochen, direkt nach einer Pause mindestens 40 %. Bei Intervallen steigt der Puls verzögert, deshalb zählt dort auch der Name der Einheit und die halbe Zeit reicht. Alltagsfahrten sind markiertes Pendeln und Radfahrten unter 30 min: Sie zählen beim TSS, aber nicht bei den Zonen.'
+const S=DATA.skipped;$('note').textContent='Gezählt wird nur Ausdauertraining, Kraft und Spaziergänge sind draußen. Eine Pausenwoche liegt mindestens 22 % unter dem Schnitt der letzten drei Belastungswochen, direkt nach einer Pause mindestens 40 %. Bei Intervallen steigt der Puls verzögert, deshalb zählt dort auch der Name der Einheit und die halbe Zeit reicht. Alltagsfahrten sind markiertes Pendeln und Radfahrten unter 30 min: Sie zählen überall mit, ohne das Häkchen fallen sie bei den Zonen weg.'
   +(S.strava?` ${S.strava} Strava-Einträge fehlen, weil die API sie nicht herausgibt.`:'')+(S.noZones?` ${S.noZones} Einheiten haben keine Pulszonen.`:'');
 draw();
 </script></body></html>

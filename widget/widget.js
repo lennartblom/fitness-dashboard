@@ -29,7 +29,7 @@ const data = state => {
 const facts = d => {
   const target = d.plan?.[0]?.load ?? 0, wait = (d.plan ?? []).findIndex(p => p.rest), last = a => Math.round(a[a.length - 1]), n = d.form?.fit?.length ? last(d.form.fit) - last(d.form.tired) : null;
   const short = wait < 0 ? "Rest off" : wait === 0 ? "Rest now" : "Rest in " + wait + " wk";
-  return { load: d.week.load, target, short, hard: d.week.hard?.length ?? 0, form: n == null ? "Open" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) };
+  return { load: d.week.load, target, short, hard: Array.isArray(d.week.hard) ? d.week.hard.length : d.week.hard ?? 0, form: n == null ? "Open" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) };
 };
 const hero = f => VStack({ align: "leading", spacing: 2 }, second(f.target ? "TSS of " + f.target : "TSS"), t(f.load, 34, "bold", { contentTransition: "numericText", accentable: true, privacy: true }));
 // Große Größen: oben links der Knopf für den Pausenrhythmus, darunter der Wochenwert
@@ -92,16 +92,29 @@ const zoneBar = (w, W, H) => {
 };
 // 80/20: grün ab 80 % locker, gelb ab 70 %, darunter rot
 const easyColor = v => v == null ? GRAY : v >= 80 ? P("#1E7B34", "#6FD08A") : v >= 70 ? P("#8A6400", "#EBC25E") : P("#C4372A", "#F5857A");
+// Ausdauerstunden wie auf dem E-Ink-Dashboard: mit Pendelfahrten, ohne Kraft, auf Viertelstunden gerundet. Base = Z1 + Z2
+const quarters = m => { const v = m > 0 ? Math.max(1, Math.round(m / 15)) : 0; return (v > 3 || !v ? String(Math.floor(v / 4)) : "") + (v % 4 ? "¼½¾"[v % 4 - 1] : ""); };
+// Winzige Schrift: iOS-Widgets setzen Text nie unter 11 Punkt, er darf aber in ein niedriges Feld schrumpfen
+const tiny = (s, weight, color, width) => t(s, 11, weight, { color, width, height: 10, minScale: 0.6, frameAlign: "trailing" });
+const hours = (w, width) => {
+  const sum = a => a.reduce((x, y) => x + y, 0), [all, base] = w.time ?? [sum(w.zones), sum(w.zones.slice(0, 2))];
+  const show = m => all >= 585 ? String(Math.round(m / 60)) : quarters(m); // ab 10 Stunden ganze Zahlen, sonst wird es zu breit
+  if (!(all > 0)) return t("–", 13, "regular", { width, frameAlign: "trailing", color: GRAY, privacy: true });
+  // zweizeilig wie auf dem E-Ink-Dashboard: oben gesamt, darunter Base
+  return VStack({ align: "trailing", spacing: 0, lineGap: 0, width, frameAlign: "trailing", privacy: true, label: show(all) + " hours, " + show(base) + " of them base" }, tiny(show(all) + " h", "bold", INK, width), tiny(show(base), "semibold", BLUE, width));
+};
 // Das Trainingsbuch: 1 Zeile je Woche, die laufende oben
 const book = (d, n, W, H, full) => {
-  const list = [{ ...d.week, now: true }, ...d.weeks.slice().reverse()].slice(0, n), dw = full ? 124 : 77, run = full ? 28 : 0, tail = full ? 32 : 0, zw = W - 26 - dw - 8 - 26 - run - tail;
+  const list = [{ ...d.week, now: true }, ...d.weeks.slice().reverse()].slice(0, n), wk = full ? 21 : 26, dw = full ? 124 : 77, air = full ? 6 : 8, easy = full ? 22 : 26, time = full ? 27 : 0, run = full ? 22 : 0, tail = full ? 28 : 0, zw = W - wk - dw - air - easy - time - run - tail;
   const head = (s, width, frameAlign = "leading") => second(s, 13, { width, frameAlign, height: 16 });
   return VStack({ align: "leading", spacing: 0, width: W },
-    full ? HStack({ spacing: 0, height: 21, width: W }, head("Wk", 26), head("Mon to Sun", dw + 8), HStack({ spacing: 4, width: zw + 26 - 15, frameAlign: "leading" }, sign("feather", SIGN[0]), second("Easy %", 13)), HStack({ spacing: 1, width: run + 15, frameAlign: "trailing" }, sign("person-simple-run", BLUE), second("km", 13)), head("TSS", tail, "trailing")) : null,
+    full ? HStack({ spacing: 0, height: 22, width: W }, head("Wk", wk), head("Mon to Sun", dw + air),
+      HStack({ spacing: 0, width: zw + easy + time + run }, head("Easy %", 46), Spacer({ minLength: 0 }), VStack({ align: "trailing", spacing: 0, lineGap: 0 }, tiny("Total", "bold", INK, time), tiny("Base", "semibold", BLUE, time)), Spacer({ minLength: 0 }), sign("person-simple-run", BLUE, { font: 15 }), second("km", 13)), head("TSS", tail, "trailing")) : null,
     list.map(w => HStack({ spacing: 0, height: H, width: W },
-      t(w.kw, 13, w.now ? "semibold" : "regular", { width: 26, frameAlign: "leading", color: w.now ? INK : GRAY }),
-      days(w, dw, H), Rectangle({ fill: "clear", width: 8, height: 1 }), zoneBar(w, zw, Math.min(12, H - 10)),
-      t(w.easy ?? "–", 13, "semibold", { width: 26, frameAlign: "trailing", color: easyColor(w.easy), privacy: true }),
+      t(w.kw, 13, w.now ? "semibold" : "regular", { width: wk, frameAlign: "leading", color: w.now ? INK : GRAY }),
+      days(w, dw, H), Rectangle({ fill: "clear", width: air, height: 1 }), zoneBar(w, zw, Math.min(12, H - 10)),
+      t(w.easy ?? "–", 13, "semibold", { width: easy, minScale: 0.7, frameAlign: "trailing", color: easyColor(w.easy), privacy: true }),
+      full ? hours(w, time) : null,
       full ? t(Math.round(w.km), 13, "regular", { width: run, frameAlign: "trailing", privacy: true }) : null,
       full ? t(w.load, 13, w.rest ? "regular" : "semibold", { width: tail, frameAlign: "trailing", color: w.now ? BLUE : w.rest ? GRAY : INK, privacy: true }) : null)));
 };
@@ -160,6 +173,7 @@ widget = {
     if (!r.ok) throw new Error("HTTP " + r.status + " for training: " + (await r.text()).slice(0, 200));
     const d = await r.json();
     if (typeof d?.week?.load !== "number" || !Array.isArray(d.weeks) || !d.week.days || !d.form || !d.run) throw new Error("training: unexpected shape");
+    if (Array.isArray(d.week.hard)) d.week.hard = d.week.hard.length; // nur die Anzahl wird gezeigt
     ctx.state.log = d;
   },
   actions: { async refresh(ctx) { await widget.load(ctx); }, async rest(ctx) { ctx.state.rest = NEXT[ctx.state.rest ?? 3] ?? 3; } },
@@ -174,7 +188,7 @@ widget = {
     const top = (past, ahead, w, h, button) => HStack({ spacing: 0, align: "top", maxWidth: "infinity" }, heroRest(x, d), Spacer({ minLength: 4 }), button ? VStack({ align: "trailing", spacing: 2, width: w }, source(ctx, d), wave(d, past, ahead, w, h - 18)) : wave(d, past, ahead, w, h), button);
     if (f === "extraWide") return HStack({ ...glassRoot, align: "top" },
       glass(W, 9, top(7, 3, 214, 92, null), gap(), factRow(x), gap(), runChart(d, W, 46), gap(), formChart(d, W, 56)),
-      glass(W, 9, HStack({ spacing: 0, align: "top", maxWidth: "infinity" }, t("Training log", 15, "semibold", { maxWidth: "infinity", frameAlign: "leading" }), source(ctx, d, { height: 18 }), refresh()), gap(), book(d, 9, W, 25, true), gap(), legend()));
+      glass(W, 9, HStack({ spacing: 0, align: "top", maxWidth: "infinity" }, t("Training log", 15, "semibold", { maxWidth: "infinity", frameAlign: "leading" }), source(ctx, d, { height: 18 }), refresh()), gap(), book(d, 8, W, 28, true), gap(), legend()));
     if (f === "large") return VStack({ ...glassRoot, spacing: 6 }, glass(W, 6, top(4, 3, 148, 75, refresh()), gap(), factRow(x), gap(), runRow(d, W)), glass(W, 6, book(d, 6, W, 22, true), gap(), legend()));
     return VStack(glassRoot, glass(W, 9, top(4, 3, 148, 75, refresh()), gap(), factRow(x)), glass(W, 9, book(d, 7, W, 24, true), gap(), legend()), glass(W, 9, runChart(d, W, 42), gap(), formChart(d, W, 52)));
   },
